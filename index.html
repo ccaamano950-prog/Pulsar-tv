@@ -104,7 +104,8 @@ async function playTube(c, muted) {
     if (!video.isConnected) return;
     video.src = list[i].url;
     video.play().catch(() => {});
-    say(list[i].title + " · " + list[i].channel);
+    const v = list[i], n = v.views || 0;
+    say(v.title + " · " + v.channel + " · " + n + (n === 1 ? " vista" : " vistas"));
   };
   try {
     await load();
@@ -115,6 +116,10 @@ async function playTube(c, muted) {
     i = (i + 1) % list.length;
     if (!i) await load().catch(() => {});   // al dar la vuelta, renueva los enlaces
     if (list.length) { i %= list.length; start(); }
+  };
+  video.onplaying = () => {   // cuenta la reproducción en Pulsar Tube
+    const v = list[i];
+    fetch(TUBE.replace("a=lista", "a=visto"), { method: "POST", headers: { apikey: TUBE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ id: v.id }) }).catch(() => {});
   };
   video.onerror = () => say("Ese video no se pudo reproducir.");
 }
