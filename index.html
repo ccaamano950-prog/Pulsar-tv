@@ -74,6 +74,9 @@ const canales = [
   {"name": "Euronews Español", "url": "https://www.youtube.com/embed/live_stream?channel=UCyoGb3SMlTlB8CLGVH4c8Rw", "lang": "Español", "country": "Europa", "cat": "Noticias"},
   {"name": "RTVE Noticias 24h", "url": "https://www.youtube.com/embed/live_stream?channel=UC7QZIf0dta-XPXsp9Hv4dTw", "lang": "Español", "country": "España", "cat": "Noticias"},
   {"name": "Milenio", "url": "https://www.youtube.com/embed/live_stream?channel=UCFxHplbcoJK9m70c4VyTIxg", "lang": "Español", "country": "México", "cat": "Noticias"},
+  {"name": "Juegos Olímpicos", "url": "https://www.youtube.com/embed/videoseries?list=UUu8Y-8ZzDXLFigQonkM801w", "lang": "Inglés", "country": "Internacional", "cat": "Deportes", "vod": true},
+  {"name": "FIFA", "url": "https://www.youtube.com/embed/videoseries?list=UUpcTrCXblq78GZrTUTLWeBw", "lang": "Inglés", "country": "Internacional", "cat": "Deportes", "vod": true},
+  {"name": "Red Bull Motorsports", "url": "https://www.youtube.com/embed/videoseries?list=UU0mJA1lqKjB4Qaaa2PNf0zg", "lang": "Inglés", "country": "Internacional", "cat": "Deportes", "vod": true},
   {"name": "NASA", "url": "https://www.youtube.com/embed/live_stream?channel=UCLA_DiR1FfKNvjuUpBHmylQ", "lang": "Inglés", "country": "Estados Unidos", "cat": "Ciencia"}
 ];
 let current = canales[0], cat = "", shown = canales;
@@ -88,7 +91,7 @@ function play(c, muted) {
   el.title = c.name;
   $("screen").replaceChildren(el);
   const info = document.createElement("small");
-  info.textContent = "Canal " + (canales.indexOf(c) + 1) + " · En vivo" + (muted ? " · activa el sonido en el video" : "");
+  info.textContent = "Canal " + (canales.indexOf(c) + 1) + (c.vod ? " · Videos" : " · En vivo") + (muted ? " · activa el sonido en el video" : "");
   $("now").replaceChildren(c.name, info);
   draw();
 }
@@ -119,7 +122,7 @@ function draw() {
     logo.style.background = "hsl(" + (n * 47) % 360 + " 55% 32%)";
     const info = el("span", "info", c.name);
     info.append(el("small", "", c.lang + " · " + c.country));
-    b.append(el("span", "num", n + 1), logo, info, el("span", "live", "EN VIVO"));
+    b.append(el("span", "num", n + 1), logo, info, el("span", "live", c.vod ? "VIDEOS" : "EN VIVO"));
     b.setAttribute("aria-current", c === current);
     b.onclick = () => play(c);
     li.append(b);
