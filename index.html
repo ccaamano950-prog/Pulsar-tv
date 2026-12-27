@@ -58,6 +58,7 @@ small{color:#8a90a6;font-size:13px}
 const $ = id => document.getElementById(id);
 // ===== CANALES (reproductor oficial de YouTube) =====
 const canales = [
+  {"name": "Pulsar Tube", "url": "pulsartube", "lang": "Español", "country": "Chile", "cat": "Pulsar Tube", "vod": true, "tube": true},
   {"name": "24 Horas (TVN)", "url": "https://www.youtube.com/embed/live_stream?channel=UCTXNz3gjAypWp3EhlIATEJQ", "lang": "Español", "country": "Chile", "cat": "Noticias"},
   {"name": "CHV Noticias", "url": "https://www.youtube.com/embed/live_stream?channel=UCRsUoZYC1ULUspipMRnMhwg", "lang": "Español", "country": "Chile", "cat": "Noticias"},
   {"name": "T13 (Canal 13)", "url": "https://www.youtube.com/embed/live_stream?channel=UCsRnhjcUCR78Q3Ud6OXCTNg", "lang": "Español", "country": "Chile", "cat": "Noticias"},
@@ -84,9 +85,44 @@ const canales = [
 ];
 let current = canales[0], cat = "", shown = canales;
 
+// ===== CANAL PULSAR TUBE: videos publicados, uno tras otro =====
+const TUBE = "https://kecbiwiuamgicpzsnizl.supabase.co/functions/v1/videos?a=lista";
+const TUBE_KEY = "sb_publishable_PT9wprAXdWwJNmiT4bg2nA_bqxmI-Ro"; // clave pública, la misma que usa Pulsar Tube
+async function playTube(c, muted) {
+  const video = document.createElement("video");
+  video.controls = true; video.autoplay = true; video.playsInline = true; video.muted = !!muted;
+  $("screen").replaceChildren(video);
+  const say = text => { if (current === c && video.isConnected) $("now").replaceChildren(c.name, el("small", "", text)); };
+  say("Cargando videos…");
+  let list = [], i = 0;
+  const load = async () => {
+    const r = await fetch(TUBE, { headers: { apikey: TUBE_KEY } });
+    if (!r.ok) throw new Error(r.status);
+    list = (await r.json()).filter(v => v.url);
+  };
+  const start = () => {
+    if (!video.isConnected) return;
+    video.src = list[i].url;
+    video.play().catch(() => {});
+    say(list[i].title + " · " + list[i].channel);
+  };
+  try {
+    await load();
+    if (!list.length) return say("Todavía no hay videos publicados.");
+    start();
+  } catch { return say("No se pudieron cargar los videos."); }
+  video.onended = async () => {
+    i = (i + 1) % list.length;
+    if (!i) await load().catch(() => {});   // al dar la vuelta, renueva los enlaces
+    if (list.length) { i %= list.length; start(); }
+  };
+  video.onerror = () => say("Ese video no se pudo reproducir.");
+}
+
 // ===== REPRODUCIR =====
 function play(c, muted) {
   current = c;
+  if (c.tube) { playTube(c, muted); draw(); return; }
   const el = document.createElement("iframe");
   el.src = c.url + "&autoplay=1&playsinline=1" + (muted ? "&mute=1" : "");
   el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
