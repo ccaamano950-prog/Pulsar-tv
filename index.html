@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulsar TV</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d0f17;color:#eef0f7;font:16px system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:16px}
+h1{margin:4px 0 12px;font-size:24px}
+h1 b{color:#8b7cff}
+#screen{aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;display:grid;place-items:center;color:#8a90a6;text-align:center}
+#screen iframe,#screen video{width:100%;height:100%;border:0}
+#now{margin:8px 0 14px;color:#b9bfd4;min-height:1.4em}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+select,input,button,x{font:inherit;color:inherit;background:#1a1e2c;border:1px solid #2c3247;border-radius:10px;padding:10px;width:100%}
+#list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+#list button{text-align:left;cursor:pointer;height:100%}
+#list button[aria-current=true]{border-color:#8b7cff;background:#262143}
+small{display:block;color:#8a90a6}
+.go{color:#fff;background:#4b3fc4;padding:14px 18px;border-radius:10px;text-decoration:none;margin:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>Pulsar <b>TV</b></h1>
+<div id="screen">Elige un canal</div>
+<p id="now" role="status"></p>
+<div class="filters">
+  <select id="lang" aria-label="Idioma"></select>
+  <select id="country" aria-label="País"></select>
+  <select id="cat" aria-label="Categoría"></select>
+  <input id="q" type="search" placeholder="Buscar canal">
+</div>
+<ul id="list"></ul>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+// ===== CANALES (ext: se abre en la página oficial del canal) =====
+const canales = [
+  {"name": "TVN", "url": "https://www.tvn.cl/en-vivo", "lang": "Español", "country": "Chile", "cat": "General", "ext": true},
+  {"name": "Mega", "url": "https://www.mega.cl/senal-en-vivo/", "lang": "Español", "country": "Chile", "cat": "General", "ext": true},
+  {"name": "Chilevisión", "url": "https://www.chilevision.cl/", "lang": "Español", "country": "Chile", "cat": "General", "ext": true},
+  {"name": "Canal 13", "url": "https://www.13.cl/en-vivo", "lang": "Español", "country": "Chile", "cat": "General", "ext": true},
+  {"name": "24 Horas", "url": "https://www.youtube.com/c/24horasCl/live", "lang": "Español", "country": "Chile", "cat": "Noticias", "ext": true},
+  {"name": "Meganoticias", "url": "https://www.youtube.com/embed/live_stream?channel=UCkccyEbqhhM3uKOI6Shm-4Q", "lang": "Español", "country": "Chile", "cat": "Noticias"},
+  {"name": "DW News", "url": "https://www.youtube.com/embed/live_stream?channel=UCknLrEdhRCp1aegoMqRaCZg", "lang": "Inglés", "country": "Alemania", "cat": "Noticias"},
+  {"name": "DW Español", "url": "https://www.youtube.com/embed/live_stream?channel=UCT4Jg8h03dD0iN3Pb5L0PMA", "lang": "Español", "country": "Alemania", "cat": "Noticias"},
+  {"name": "France 24 English", "url": "https://www.youtube.com/embed/live_stream?channel=UCQfwfsi5VrQ8yKZ-UWmAEFg", "lang": "Inglés", "country": "Francia", "cat": "Noticias"},
+  {"name": "France 24 Français", "url": "https://www.youtube.com/embed/live_stream?channel=UCCCPCZNChQdGa9EkATeye4g", "lang": "Francés", "country": "Francia", "cat": "Noticias"},
+  {"name": "France 24 Español", "url": "https://www.youtube.com/embed/live_stream?channel=UCUdOoVWuWmgo1wByzcsyKDQ", "lang": "Español", "country": "Francia", "cat": "Noticias"},
+  {"name": "Al Jazeera English", "url": "https://www.youtube.com/embed/live_stream?channel=UCNye-wNBqNL5ZzHSJj3l8Bg", "lang": "Inglés", "country": "Catar", "cat": "Noticias"},
+  {"name": "NASA", "url": "https://www.youtube.com/embed/live_stream?channel=UCLA_DiR1FfKNvjuUpBHmylQ", "lang": "Inglés", "country": "Estados Unidos", "cat": "Ciencia"}
+];
+let current = "";
+
+function play(c) {
+  current = c.url;
+  $("now").textContent = c.name;
+  let el;
+  if (c.ext) {
+    el = document.createElement("a");
+    el.href = c.url; el.target = "_blank"; el.rel = "noopener";
+    el.className = "go";
+    el.textContent = "Ver " + c.name + " en su señal oficial";
+  } else {
+    el = document.createElement("iframe");
+    el.src = c.url + "&autoplay=1";
+    el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    el.allowFullscreen = true;
+    el.title = c.name;
+  }
+  $("screen").replaceChildren(el);
+  draw();
+}
+
+// ===== FILTROS Y LISTA =====
+const all = () => canales;
+function options(id, key, label) {
+  const sel = $(id), old = sel.value;
+  const values = [...new Set(all().map(c => c[key]))].sort((a, b) => a.localeCompare(b, "es"));
+  sel.replaceChildren(new Option(label, ""), ...values.map(v => new Option(v, v)));
+  sel.value = values.includes(old) ? old : "";
+}
+function draw() {
+  const q = $("q").value.toLowerCase();
+  const shown = all().filter(c =>
+    (!$("lang").value || c.lang === $("lang").value) &&
+    (!$("country").value || c.country === $("country").value) &&
+    (!$("cat").value || c.cat === $("cat").value) &&
+    c.name.toLowerCase().includes(q));
+  $("list").replaceChildren(...shown.map(c => {
+    const li = document.createElement("li"), b = document.createElement("button"), s = document.createElement("small");
+    b.textContent = c.name;
+    s.textContent = [c.lang, c.country, c.cat].join(" · ");
+    b.append(s);
+    b.setAttribute("aria-current", c.url === current);
+    b.onclick = () => play(c);
+    li.append(b);
+    return li;
+  }));
+  if (!shown.length) $("list").textContent = "No hay canales con ese filtro.";
+}
+function refresh() {
+  options("lang", "lang", "Todos los idiomas");
+  options("country", "country", "Todos los países");
+  options("cat", "cat", "Todas las categorías");
+  draw();
+}
+
+["lang", "country", "cat", "q"].forEach(id => $(id).oninput = draw);
+refresh();
+</script>
+</body>
+</html>
