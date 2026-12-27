@@ -98,7 +98,8 @@ async function playTube(c, muted) {
   const load = async () => {
     const r = await fetch(TUBE, { headers: { apikey: TUBE_KEY } });
     if (!r.ok) throw new Error(r.status);
-    list = (await r.json()).filter(v => v.url);
+    list = (await r.json()).filter(v => v.url)
+      .sort((a, b) => (b.channel === "Cesar caamaño") - (a.channel === "Cesar caamaño"));   // el canal del dueño va primero
   };
   const start = () => {
     if (!video.isConnected) return;
