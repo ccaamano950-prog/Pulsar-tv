@@ -19,7 +19,6 @@ select,input,button,x{font:inherit;color:inherit;background:#1a1e2c;border:1px s
 #list button{text-align:left;cursor:pointer;height:100%}
 #list button[aria-current=true]{border-color:#8b7cff;background:#262143}
 small{display:block;color:#8a90a6}
-.go{color:#fff;background:#4b3fc4;padding:14px 18px;border-radius:10px;text-decoration:none;margin:12px}
 </style>
 </head>
 <body>
@@ -37,14 +36,12 @@ small{display:block;color:#8a90a6}
 </main>
 <script>
 const $ = id => document.getElementById(id);
-// ===== CANALES (ext: se abre en la página oficial del canal) =====
+// ===== CANALES (reproductor oficial de YouTube) =====
 const canales = [
-  {"name": "TVN", "url": "https://www.tvn.cl/en-vivo", "lang": "Español", "country": "Chile", "cat": "General", "ext": true},
-  {"name": "Mega", "url": "https://www.mega.cl/senal-en-vivo/", "lang": "Español", "country": "Chile", "cat": "General", "ext": true},
-  {"name": "Chilevisión", "url": "https://www.chilevision.cl/", "lang": "Español", "country": "Chile", "cat": "General", "ext": true},
-  {"name": "Canal 13", "url": "https://www.13.cl/en-vivo", "lang": "Español", "country": "Chile", "cat": "General", "ext": true},
-  {"name": "24 Horas", "url": "https://www.youtube.com/c/24horasCl/live", "lang": "Español", "country": "Chile", "cat": "Noticias", "ext": true},
-  {"name": "Meganoticias", "url": "https://www.youtube.com/embed/live_stream?channel=UCkccyEbqhhM3uKOI6Shm-4Q", "lang": "Español", "country": "Chile", "cat": "Noticias"},
+  {"name": "24 Horas (TVN)", "url": "https://www.youtube.com/embed/live_stream?channel=UCTXNz3gjAypWp3EhlIATEJQ", "lang": "Español", "country": "Chile", "cat": "Noticias"},
+  {"name": "CHV Noticias", "url": "https://www.youtube.com/embed/live_stream?channel=UCRsUoZYC1ULUspipMRnMhwg", "lang": "Español", "country": "Chile", "cat": "Noticias"},
+  {"name": "T13 (Canal 13)", "url": "https://www.youtube.com/embed/live_stream?channel=UCsRnhjcUCR78Q3Ud6OXCTNg", "lang": "Español", "country": "Chile", "cat": "Noticias"},
+  {"name": "Meganoticias (Mega)", "url": "https://www.youtube.com/embed/live_stream?channel=UCkccyEbqhhM3uKOI6Shm-4Q", "lang": "Español", "country": "Chile", "cat": "Noticias"},
   {"name": "DW News", "url": "https://www.youtube.com/embed/live_stream?channel=UCknLrEdhRCp1aegoMqRaCZg", "lang": "Inglés", "country": "Alemania", "cat": "Noticias"},
   {"name": "DW Español", "url": "https://www.youtube.com/embed/live_stream?channel=UCT4Jg8h03dD0iN3Pb5L0PMA", "lang": "Español", "country": "Alemania", "cat": "Noticias"},
   {"name": "France 24 English", "url": "https://www.youtube.com/embed/live_stream?channel=UCQfwfsi5VrQ8yKZ-UWmAEFg", "lang": "Inglés", "country": "Francia", "cat": "Noticias"},
@@ -58,19 +55,11 @@ let current = "";
 function play(c) {
   current = c.url;
   $("now").textContent = c.name;
-  let el;
-  if (c.ext) {
-    el = document.createElement("a");
-    el.href = c.url; el.target = "_blank"; el.rel = "noopener";
-    el.className = "go";
-    el.textContent = "Ver " + c.name + " en su señal oficial";
-  } else {
-    el = document.createElement("iframe");
-    el.src = c.url + "&autoplay=1";
-    el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
-    el.allowFullscreen = true;
-    el.title = c.name;
-  }
+  const el = document.createElement("iframe");
+  el.src = c.url + "&autoplay=1";
+  el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+  el.allowFullscreen = true;
+  el.title = c.name;
   $("screen").replaceChildren(el);
   draw();
 }
