@@ -6,30 +6,50 @@
 <title>Pulsar TV</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0d0f17;color:#eef0f7;font:16px system-ui,sans-serif}
-main{max-width:900px;margin:auto;padding:16px}
-h1{margin:4px 0 12px;font-size:24px}
+body{margin:0;background:#08090f;color:#eef0f7;font:16px system-ui,sans-serif}
+main{max-width:900px;margin:auto}
+#top{position:sticky;top:0;z-index:2;background:#08090f}
+h1{margin:0;padding:10px 16px;font-size:20px}
 h1 b{color:#8b7cff}
-#screen{aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden;display:grid;place-items:center;color:#8a90a6;text-align:center}
-#screen iframe,#screen video{width:100%;height:100%;border:0}
-#now{margin:8px 0 14px;color:#b9bfd4;min-height:1.4em}
-.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
-select,input,button,x{font:inherit;color:inherit;background:#1a1e2c;border:1px solid #2c3247;border-radius:10px;padding:10px;width:100%}
-#list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
-#list button{text-align:left;cursor:pointer;height:100%}
-#list button[aria-current=true]{border-color:#8b7cff;background:#262143}
-small{display:block;color:#8a90a6}
+#screen{aspect-ratio:16/9;background:#000}
+#screen iframe{width:100%;height:100%;border:0;display:block}
+#bar{display:flex;gap:8px;align-items:center;padding:8px 16px}
+#now{flex:1;min-width:0;font-weight:600}
+#now small{display:block;font-weight:400;color:#8a90a6}
+select,input,button{font:inherit;color:inherit;background:#171a27;border:1px solid #272c40;border-radius:10px;padding:9px 12px}
+button{cursor:pointer}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;border-bottom:1px solid #1c2030}
+#chips button{border-radius:20px;white-space:nowrap}
+#chips button[aria-pressed=true]{background:#eef0f7;color:#08090f}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px}
+.filters input{grid-column:1/-1}
+.filters>*{min-width:0;width:100%}
+#list{list-style:none;margin:0;padding:0 16px 24px}
+#list button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-bottom:6px;padding:8px}
+#list button[aria-current=true]{border-color:#8b7cff;background:#231f3f}
+.num{width:2ch;text-align:right;color:#8a90a6}
+.logo{width:72px;height:44px;flex:none;border-radius:8px;display:grid;place-items:center;font-weight:800}
+.info{flex:1;min-width:0}
+small{color:#8a90a6;font-size:13px}
+.info small{display:block}
+.live{font-size:11px;font-weight:700;color:#ff5a6e}
 </style>
 </head>
 <body>
 <main>
-<h1>Pulsar <b>TV</b></h1>
-<div id="screen">Elige un canal</div>
-<p id="now" role="status"></p>
+<div id="top">
+  <h1>Pulsar <b>TV</b></h1>
+  <div id="screen"></div>
+  <div id="bar">
+    <button id="prev" aria-label="Canal anterior">◀</button>
+    <div id="now" role="status"></div>
+    <button id="next" aria-label="Canal siguiente">▶</button>
+  </div>
+  <div id="chips"></div>
+</div>
 <div class="filters">
   <select id="lang" aria-label="Idioma"></select>
   <select id="country" aria-label="País"></select>
-  <select id="cat" aria-label="Categoría"></select>
   <input id="q" type="search" placeholder="Buscar canal">
 </div>
 <ul id="list"></ul>
@@ -50,56 +70,76 @@ const canales = [
   {"name": "Al Jazeera English", "url": "https://www.youtube.com/embed/live_stream?channel=UCNye-wNBqNL5ZzHSJj3l8Bg", "lang": "Inglés", "country": "Catar", "cat": "Noticias"},
   {"name": "NASA", "url": "https://www.youtube.com/embed/live_stream?channel=UCLA_DiR1FfKNvjuUpBHmylQ", "lang": "Inglés", "country": "Estados Unidos", "cat": "Ciencia"}
 ];
-let current = "";
+let current = canales[0], cat = "", shown = canales;
 
-function play(c) {
-  current = c.url;
-  $("now").textContent = c.name;
+// ===== REPRODUCIR =====
+function play(c, muted) {
+  current = c;
   const el = document.createElement("iframe");
-  el.src = c.url + "&autoplay=1";
+  el.src = c.url + "&autoplay=1&playsinline=1" + (muted ? "&mute=1" : "");
   el.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
   el.allowFullscreen = true;
   el.title = c.name;
   $("screen").replaceChildren(el);
+  const info = document.createElement("small");
+  info.textContent = "Canal " + (canales.indexOf(c) + 1) + " · En vivo" + (muted ? " · activa el sonido en el video" : "");
+  $("now").replaceChildren(c.name, info);
   draw();
 }
+function zap(step) {
+  const list = shown.length ? shown : canales;
+  const i = list.indexOf(current);
+  play(list[i < 0 ? 0 : (i + step + list.length) % list.length]);
+}
 
-// ===== FILTROS Y LISTA =====
-const all = () => canales;
-function options(id, key, label) {
-  const sel = $(id), old = sel.value;
-  const values = [...new Set(all().map(c => c[key]))].sort((a, b) => a.localeCompare(b, "es"));
-  sel.replaceChildren(new Option(label, ""), ...values.map(v => new Option(v, v)));
-  sel.value = values.includes(old) ? old : "";
+// ===== GUÍA DE CANALES =====
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  e.className = cls;
+  e.textContent = text || "";
+  return e;
 }
 function draw() {
   const q = $("q").value.toLowerCase();
-  const shown = all().filter(c =>
+  shown = canales.filter(c =>
     (!$("lang").value || c.lang === $("lang").value) &&
     (!$("country").value || c.country === $("country").value) &&
-    (!$("cat").value || c.cat === $("cat").value) &&
+    (!cat || c.cat === cat) &&
     c.name.toLowerCase().includes(q));
   $("list").replaceChildren(...shown.map(c => {
-    const li = document.createElement("li"), b = document.createElement("button"), s = document.createElement("small");
-    b.textContent = c.name;
-    s.textContent = [c.lang, c.country, c.cat].join(" · ");
-    b.append(s);
-    b.setAttribute("aria-current", c.url === current);
+    const n = canales.indexOf(c);
+    const li = document.createElement("li"), b = document.createElement("button");
+    const logo = el("span", "logo", c.name.replace(/\(.*\)/, "").split(" ").filter(Boolean).map(w => w[0]).join("").slice(0, 3).toUpperCase());
+    logo.style.background = "hsl(" + (n * 47) % 360 + " 55% 32%)";
+    const info = el("span", "info", c.name);
+    info.append(el("small", "", c.lang + " · " + c.country));
+    b.append(el("span", "num", n + 1), logo, info, el("span", "live", "EN VIVO"));
+    b.setAttribute("aria-current", c === current);
     b.onclick = () => play(c);
     li.append(b);
     return li;
   }));
   if (!shown.length) $("list").textContent = "No hay canales con ese filtro.";
 }
-function refresh() {
-  options("lang", "lang", "Todos los idiomas");
-  options("country", "country", "Todos los países");
-  options("cat", "cat", "Todas las categorías");
-  draw();
+function chips() {
+  $("chips").replaceChildren(...["", ...new Set(canales.map(c => c.cat))].map(v => {
+    const b = el("button", "", v || "Todos");
+    b.setAttribute("aria-pressed", v === cat);
+    b.onclick = () => { cat = v; chips(); draw(); };
+    return b;
+  }));
 }
-
-["lang", "country", "cat", "q"].forEach(id => $(id).oninput = draw);
-refresh();
+function options(id, label) {
+  const values = [...new Set(canales.map(c => c[id]))].sort((a, b) => a.localeCompare(b, "es"));
+  $(id).replaceChildren(new Option(label, ""), ...values.map(v => new Option(v, v)));
+}
+options("lang", "Todos los idiomas");
+options("country", "Todos los países");
+["lang", "country", "q"].forEach(id => $(id).oninput = draw);
+$("prev").onclick = () => zap(-1);
+$("next").onclick = () => zap(1);
+chips();
+play(canales[0], true);
 </script>
 </body>
 </html>
