@@ -39,6 +39,14 @@ button{cursor:pointer}
 small{color:#8a90a6;font-size:13px}
 .info small{display:block}
 .live{font-size:11px;font-weight:700;color:#ff5a6e}
+.canal{display:flex;gap:6px}
+#list .canal .ver{flex:1;min-width:0}
+#list .canal .mas{width:48px;justify-content:center;font-size:20px;flex:none}
+#menu{background:#11131f;color:#eef0f7;border:1px solid #272c40;border-radius:16px;width:min(92vw,360px);padding:16px}
+#menu::backdrop{background:#000a}
+#menu button{display:block;width:100%;margin-top:8px;text-align:left}
+#extra{padding:0 16px 24px;display:flex;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -67,6 +75,8 @@ small{color:#8a90a6;font-size:13px}
   <input id="q" type="search" placeholder="Buscar canal">
 </div>
 <ul id="list"></ul>
+<div id="extra"><button id="restaurar" hidden>Recuperar canales borrados</button><button id="quitarLista" hidden>Borrar esta lista</button></div>
+<dialog id="menu"></dialog>
 </main>
 
 <script>
@@ -116,6 +126,7 @@ function play(i) {
   if (!filtrados[i]) return;
   idxActual = i;
   const c = filtrados[i];
+  actualUrl = c.url;
   const vid = $('hls-player');
   const tube = $('custom-tube');
 
@@ -145,17 +156,32 @@ function play(i) {
   renderLista();
 }
 
+// ===== FAVORITOS, LISTAS Y BORRADOS (quedan guardados en este teléfono) =====
+let mio = { favs: [], listas: {}, borrados: [] };
+try { mio = Object.assign(mio, JSON.parse(localStorage.getItem('pulsartv-mio'))); } catch (e) {}
+const guardarMio = () => { try { localStorage.setItem('pulsartv-mio', JSON.stringify(mio)); } catch (e) {} };
+const esc = t => String(t).replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+let actualUrl = '';
+
 function renderFiltros() {
-  const cats = ["Todas", ...new Set(canales.map(c => c.cat))];
-  $('chips').innerHTML = cats.map(cat => 
-    `<button aria-pressed="${cat === catActiva}" onclick="setCat('${cat}')">${cat}</button>`
-  ).join('');
+  const cats = ["Todas", "★ Favoritos", ...Object.keys(mio.listas).map(n => "📁 " + n), ...new Set(canales.map(c => c.cat))];
+  if (!cats.includes(catActiva)) catActiva = "Todas";
+  $('chips').replaceChildren(...cats.map(cat => {
+    const b = document.createElement('button');
+    b.textContent = cat;
+    b.setAttribute('aria-pressed', cat === catActiva);
+    b.onclick = () => setCat(cat);
+    return b;
+  }));
+  llenar('lang', "Todos los idiomas", canales.map(c => c.lang));
+  llenar('country', "Todos los países", canales.map(c => c.country));
+}
 
-  const langs = ["Todos los idiomas", ...new Set(canales.map(c => c.lang))];
-  $('lang').innerHTML = langs.map(l => `<option value="${l}">${l}</option>`).join('');
-
-  const countries = ["Todos los países", ...new Set(canales.map(c => c.country))];
-  $('country').innerHTML = countries.map(p => `<option value="${p}">${p}</option>`).join('');
+// Vuelve a llenar un selector sin perder lo que estaba elegido
+function llenar(id, todos, valores) {
+  const antes = $(id).value;
+  $(id).replaceChildren(...[todos, ...new Set(valores)].map(v => new Option(v, v)));
+  if ([...$(id).options].some(o => o.value === antes)) $(id).value = antes;
 }
 
 window.setCat = (cat) => {
@@ -164,13 +190,20 @@ window.setCat = (cat) => {
   aplicarFiltros();
 };
 
+function enCategoria(c) {
+  if (catActiva === "Todas") return true;
+  if (catActiva === "★ Favoritos") return mio.favs.includes(c.url);
+  if (catActiva.startsWith("📁 ")) return (mio.listas[catActiva.slice(3)] || []).includes(c.url);
+  return c.cat === catActiva;
+}
+
 function aplicarFiltros() {
   const q = $('q').value.toLowerCase();
   const l = $('lang').value;
   const p = $('country').value;
 
   filtrados = canales.filter(c => {
-    const matchCat = catActiva === "Todas" || c.cat === catActiva;
+    const matchCat = enCategoria(c) && !mio.borrados.includes(c.url);
     const matchLang = l === "Todos los idiomas" || c.lang === l;
     const matchCountry = p === "Todos los países" || c.country === p;
     const matchQ = c.name.toLowerCase().includes(q);
@@ -182,19 +215,75 @@ function aplicarFiltros() {
 
 function renderLista() {
   $('list').innerHTML = filtrados.map((c, i) => `
-    <li>
-      <button aria-current="${i === idxActual}" onclick="play(${i})">
+    <li class="canal">
+      <button class="ver" data-i="${i}" aria-current="${c.url === actualUrl}">
         <span class="num">${i + 1}</span>
-        <div class="logo">${c.logo ? `<img src="${c.logo}" loading="lazy" onerror="this.style.display='none'">` : (c.tube ? 'PTV' : c.name.slice(0,3).toUpperCase())}</div>
+        <div class="logo">${c.logo ? `<img src="${esc(c.logo)}" loading="lazy" onerror="this.style.display='none'">` : (c.tube ? 'PTV' : esc(c.name.slice(0,3).toUpperCase()))}</div>
         <div class="info">
-          <b>${c.name}</b>
-          <small>${c.cat} • ${c.country}</small>
+          <b>${mio.favs.includes(c.url) ? '★ ' : ''}${esc(c.name)}</b>
+          <small>${esc(c.cat)} • ${esc(c.country)}</small>
         </div>
-        <span class="live">● VIVO</span>
       </button>
+      <button class="mas" data-i="${i}" aria-label="Opciones">⋮</button>
     </li>
-  `).join('');
+  `).join('') || '<li><small>No hay canales aquí todavía.</small></li>';
+  $('restaurar').hidden = !mio.borrados.length;
+  $('quitarLista').hidden = !catActiva.startsWith("📁 ");
 }
+
+$('list').onclick = e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b) return;
+  const i = Number(b.dataset.i);
+  if (b.classList.contains('mas')) opciones(filtrados[i]); else play(i);
+};
+// Mantener apretado un canal también abre las opciones
+$('list').oncontextmenu = e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b) return;
+  e.preventDefault();
+  opciones(filtrados[Number(b.dataset.i)]);
+};
+
+function opcion(texto, hacer) {
+  const b = document.createElement('button');
+  b.textContent = texto;
+  b.onclick = () => { $('menu').close(); hacer(); guardarMio(); renderFiltros(); aplicarFiltros(); };
+  return b;
+}
+
+function opciones(c) {
+  if (!c) return;
+  const titulo = document.createElement('b');
+  titulo.textContent = c.name;
+  const fav = mio.favs.includes(c.url);
+  const botones = [opcion(fav ? "Quitar de favoritos" : "★ Agregar a favoritos", () => {
+    mio.favs = fav ? mio.favs.filter(u => u !== c.url) : [...mio.favs, c.url];
+  })];
+  for (const [nombre, urls] of Object.entries(mio.listas)) {
+    const esta = urls.includes(c.url);
+    botones.push(opcion((esta ? "Quitar de " : "Agregar a ") + "📁 " + nombre, () => {
+      mio.listas[nombre] = esta ? urls.filter(u => u !== c.url) : [...urls, c.url];
+    }));
+  }
+  botones.push(opcion("➕ Crear lista con este canal", () => {
+    const nombre = (prompt("Nombre de la lista") || '').trim();
+    if (nombre) mio.listas[nombre] = [...new Set([...(Object.hasOwn(mio.listas, nombre) ? mio.listas[nombre] : []), c.url])];
+  }));
+  if (!c.tube) botones.push(opcion("🗑 Borrar canal", () => {
+    if (confirm("¿Borrar " + c.name + "?")) mio.borrados.push(c.url);
+  }));
+  botones.push(opcion("Cancelar", () => {}));
+  $('menu').replaceChildren(titulo, ...botones);
+  $('menu').showModal();
+}
+
+$('restaurar').onclick = () => { mio.borrados = []; guardarMio(); aplicarFiltros(); };
+$('quitarLista').onclick = () => {
+  const nombre = catActiva.slice(3);
+  if (!confirm("¿Borrar la lista " + nombre + "?")) return;
+  delete mio.listas[nombre]; guardarMio(); catActiva = "Todas"; renderFiltros(); aplicarFiltros();
+};
 
 $('prev').onclick = () => play((idxActual - 1 + filtrados.length) % filtrados.length);
 $('next').onclick = () => play((idxActual + 1) % filtrados.length);
