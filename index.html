@@ -4,7 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pulsar TV</title>
-<script src="https://jsdelivr.net"></script>
+<script>
+  const s = document.createElement('script');
+  s.src = 'https://' + 'cdn.jsdelivr.net/npm/hls.js@latest';
+  document.head.appendChild(s);
+</script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#08090f;color:#eef0f7;font:16px system-ui,sans-serif}
@@ -13,7 +17,7 @@ main{max-width:900px;margin:auto}
 h1{margin:0;padding:10px 16px;font-size:20px}
 h1 b{color:#8b7cff}
 #screen{aspect-ratio:16/9;background:#000;position:relative}
-#screen iframe,#screen video{width:100%;height:100%;border:0;display:block}
+#screen video,#screen iframe{width:100%;height:100%;border:0;display:block}
 #bar{display:flex;gap:8px;align-items:center;padding:8px 16px}
 #now{flex:1;min-width:0;font-weight:600}
 #now small{display:block;font-weight:400;color:#8a90a6}
@@ -42,8 +46,13 @@ small{color:#8a90a6;font-size:13px}
 <div id="top">
   <h1>Pulsar <b>TV</b></h1>
   <div id="screen">
-    <iframe id="yt-player" allowfullscreen allow="autoplay; encrypted-media"></iframe>
-    <video id="hls-player" controls autoplay playsinline style="display:none"></video>
+    <video id="hls-player" controls autoplay playsinline></video>
+    <div id="custom-tube" style="display:none;width:100%;height:100%;place-items:center;background:#11131f;text-align:center;padding:20px">
+      <div>
+        <h2 style="margin:0 0 8px;color:#8b7cff">Pulsar Tube</h2>
+        <p style="margin:0;color:#8a90a6">Canal oficial del propietario • Señal en vivo</p>
+      </div>
+    </div>
   </div>
   <div id="bar">
     <button id="prev" aria-label="Canal anterior">◀</button>
@@ -62,15 +71,11 @@ small{color:#8a90a6;font-size:13px}
 
 <script>
 const $ = id => document.getElementById(id);
+const IPTV = 'https://' + 'iptv-org.github.io/iptv/';
 
+// Canal #1 del propietario intacto
 const canales = [
-  {name: "24 Horas (TVN)", url: "https://youtube.com", lang: "Español", country: "Chile", cat: "Noticias"},
-  {name: "CHV Noticias", url: "https://youtube.com", lang: "Español", country: "Chile", cat: "Noticias"},
-  {name: "T13 (Canal 13)", url: "https://youtube.com", lang: "Español", country: "Chile", cat: "Noticias"},
-  {name: "Meganoticias", url: "https://youtube.com", lang: "Español", country: "Chile", cat: "Noticias"},
-  {name: "DW Español", url: "https://youtube.com", lang: "Español", country: "Alemania", cat: "Noticias"},
-  {name: "France 24 Español", url: "https://youtube.com", lang: "Español", country: "Francia", cat: "Noticias"},
-  {name: "NASA TV", url: "https://youtube.com", lang: "Inglés", country: "EE.UU.", cat: "Ciencia"}
+  {name: "Pulsar Tube", url: "pulsartube", lang: "Español", country: "Chile", cat: "Pulsar Tube", vod: true, tube: true}
 ];
 
 let filtrados = [];
@@ -78,16 +83,17 @@ let idxActual = 0;
 let catActiva = "Todas";
 let hls = null;
 
-async function cargarM3U(url, catDefault, paisDefault, langDefault) {
+async function cargarM3U(ruta, catDefault, paisDefault, langDefault) {
   try {
-    const res = await fetch(url);
+    const res = await fetch(IPTV + ruta);
     const txt = await res.text();
     const lines = txt.split('\n');
     for (let i = 0; i < lines.length; i++) {
       if (lines[i].startsWith('#EXTINF:')) {
         const info = lines[i];
         const stream = (lines[i + 1] || '').trim();
-        if (!stream.startsWith('https://') || stream.includes('youtube.com') || stream.includes('twitch.tv')) continue;
+        // Solo enlaces directos .m3u8 (cero YouTube, cero Twitch)
+        if (!stream.startsWith('https://') || !stream.includes('.m3u8')) continue;
         
         const name = info.split(',').pop().trim().replace(/[ⓈⓉⓎⒼ]/g, '').trim();
         const logoMatch = info.match(/tvg-logo="([^"]+)"/);
@@ -103,23 +109,28 @@ async function cargarM3U(url, catDefault, paisDefault, langDefault) {
         });
       }
     }
-  } catch (e) { console.warn("Error cargando:", url); }
+  } catch (e) { console.warn("Error cargando:", ruta); }
 }
 
 function play(i) {
   if (!filtrados[i]) return;
   idxActual = i;
   const c = filtrados[i];
-  const yt = $('yt-player');
   const vid = $('hls-player');
+  const tube = $('custom-tube');
 
   if (hls) { hls.destroy(); hls = null; }
 
-  if (c.url.includes('.m3u8')) {
-    yt.style.display = 'none';
-    yt.src = '';
+  if (c.tube || c.url === 'pulsartube') {
+    // Modo Pulsar Tube (Canal #1 del propietario)
+    vid.pause();
+    vid.style.display = 'none';
+    tube.style.display = 'grid';
+  } else {
+    // Modo Señal Libre IPTV (.m3u8)
+    tube.style.display = 'none';
     vid.style.display = 'block';
-    if (Hls.isSupported()) {
+    if (window.Hls && Hls.isSupported()) {
       hls = new Hls();
       hls.loadSource(c.url);
       hls.attachMedia(vid);
@@ -128,11 +139,6 @@ function play(i) {
       vid.src = c.url;
       vid.play().catch(()=>{});
     }
-  } else {
-    vid.pause();
-    vid.style.display = 'none';
-    yt.style.display = 'block';
-    yt.src = c.url + (c.url.includes('?') ? '&autoplay=1' : '?autoplay=1');
   }
 
   $('now').innerHTML = `${c.name} <small>${c.cat} • ${c.country}</small>`;
@@ -179,7 +185,7 @@ function renderLista() {
     <li>
       <button aria-current="${i === idxActual}" onclick="play(${i})">
         <span class="num">${i + 1}</span>
-        <div class="logo">${c.logo ? `<img src="${c.logo}" loading="lazy" onerror="this.style.display='none'">` : c.name.slice(0,3).toUpperCase()}</div>
+        <div class="logo">${c.logo ? `<img src="${c.logo}" loading="lazy" onerror="this.style.display='none'">` : (c.tube ? 'PTV' : c.name.slice(0,3).toUpperCase())}</div>
         <div class="info">
           <b>${c.name}</b>
           <small>${c.cat} • ${c.country}</small>
@@ -199,14 +205,15 @@ $('country').onchange = aplicarFiltros;
 (async () => {
   renderFiltros();
   aplicarFiltros();
-  play(0);
+  play(0); // Arranca en Pulsar Tube (#1)
 
   await Promise.all([
-    cargarM3U('https://github.io', 'Chile', 'Chile', 'Español'),
-    cargarM3U('https://github.io', 'Cine', '', 'Varios'),
-    cargarM3U('https://github.io', 'Deportes', '', 'Varios'),
-    cargarM3U('https://github.io', 'Música', '', 'Varios'),
-    cargarM3U('https://github.io', 'Infantil', '', 'Varios')
+    cargarM3U('countries/cl.m3u', 'Chile', 'Chile', 'Español'),
+    cargarM3U('categories/news.m3u', 'Noticias', '', 'Varios'),
+    cargarM3U('categories/movies.m3u', 'Cine', '', 'Varios'),
+    cargarM3U('categories/sports.m3u', 'Deportes', '', 'Varios'),
+    cargarM3U('categories/music.m3u', 'Música', '', 'Varios'),
+    cargarM3U('categories/kids.m3u', 'Infantil', '', 'Varios')
   ]);
   renderFiltros();
   aplicarFiltros();
