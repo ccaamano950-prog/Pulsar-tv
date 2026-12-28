@@ -1,223 +1,48 @@
-<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pulsar TV</title>
-<script>
-  const s = document.createElement('script');
-  s.src = 'https://' + 'cdn.jsdelivr.net/npm/hls.js@latest';
-  document.head.appendChild(s);
-</script>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#08090f;color:#eef0f7;font:16px system-ui,sans-serif}
-main{max-width:900px;margin:auto}
-#top{position:sticky;top:0;z-index:2;background:#08090f}
-h1{margin:0;padding:10px 16px;font-size:20px}
-h1 b{color:#8b7cff}
-#screen{aspect-ratio:16/9;background:#000;position:relative}
-#screen video,#screen iframe{width:100%;height:100%;border:0;display:block}
-#bar{display:flex;gap:8px;align-items:center;padding:8px 16px}
-#now{flex:1;min-width:0;font-weight:600}
-#now small{display:block;font-weight:400;color:#8a90a6}
-select,input,button{font:inherit;color:inherit;background:#171a27;border:1px solid #272c40;border-radius:10px;padding:9px 12px}
-button{cursor:pointer}
-#chips{display:flex;gap:8px;overflow-x:auto;padding:4px 16px 10px;border-bottom:1px solid #1c2030}
-#chips button{border-radius:20px;white-space:nowrap}
-#chips button[aria-pressed=true]{background:#eef0f7;color:#08090f}
-.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px}
-.filters input{grid-column:1/-1}
-.filters>*{min-width:0;width:100%}
-#list{list-style:none;margin:0;padding:0 16px 24px}
-#list button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin-bottom:6px;padding:8px}
-#list button[aria-current=true]{border-color:#8b7cff;background:#231f3f}
-.num{width:3ch;text-align:right;color:#8a90a6;font-size:13px}
-.logo{width:72px;height:44px;flex:none;border-radius:8px;background:#171a27;display:grid;place-items:center;font-weight:800;overflow:hidden}
-.logo img{max-width:90%;max-height:85%;object-fit:contain}
-.info{flex:1;min-width:0}
-small{color:#8a90a6;font-size:13px}
-.info small{display:block}
-.live{font-size:11px;font-weight:700;color:#ff5a6e}
-</style>
-</head>
-<body>
-<main>
-<div id="top">
-  <h1>Pulsar <b>TV</b></h1>
-  <div id="screen">
-    <video id="hls-player" controls autoplay playsinline></video>
-    <div id="custom-tube" style="display:none;width:100%;height:100%;place-items:center;background:#11131f;text-align:center;padding:20px">
-      <div>
-        <h2 style="margin:0 0 8px;color:#8b7cff">Pulsar Tube</h2>
-        <p style="margin:0;color:#8a90a6">Canal oficial del propietario • Señal en vivo</p>
-      </div>
-    </div>
-  </div>
-  <div id="bar">
-    <button id="prev" aria-label="Canal anterior">◀</button>
-    <div id="now" role="status">Cargando canales...</div>
-    <button id="next" aria-label="Canal siguiente">▶</button>
-  </div>
-  <div id="chips"></div>
-</div>
-<div class="filters">
-  <select id="lang" aria-label="Idioma"></select>
-  <select id="country" aria-label="País"></select>
-  <input id="q" type="search" placeholder="Buscar canal">
-</div>
-<ul id="list"></ul>
-</main>
+const FREETV = 'https://' + 'https://githubusercontent.com';
 
-<script>
-const $ = id => document.getElementById(id);
-const IPTV = 'https://' + 'iptv-org.github.io/iptv/';
-
-// Canal #1 del propietario intacto
-const canales = [
-  {name: "Pulsar Tube", url: "pulsartube", lang: "Español", country: "Chile", cat: "Pulsar Tube", vod: true, tube: true}
-];
-
-let filtrados = [];
-let idxActual = 0;
-let catActiva = "Todas";
-let hls = null;
-
-async function cargarM3U(ruta, catDefault, paisDefault, langDefault) {
+async function cargarMundo(urlLista, origen = '') {
   try {
-    const res = await fetch(IPTV + ruta);
+    const res = await fetch(urlLista);
     const txt = await res.text();
     const lines = txt.split('\n');
     for (let i = 0; i < lines.length; i++) {
       if (lines[i].startsWith('#EXTINF:')) {
         const info = lines[i];
         const stream = (lines[i + 1] || '').trim();
-        // Solo enlaces directos .m3u8 (cero YouTube, cero Twitch)
         if (!stream.startsWith('https://') || !stream.includes('.m3u8')) continue;
         
         const name = info.split(',').pop().trim().replace(/[ⓈⓉⓎⒼ]/g, '').trim();
         const logoMatch = info.match(/tvg-logo="([^"]+)"/);
         const groupMatch = info.match(/group-title="([^"]+)"/);
+        const countryMatch = info.match(/tvg-country="([^"]+)"/);
         
+        const categoria = groupMatch && groupMatch[1] ? groupMatch[1].split(';')[0] : 'General';
+        const pais = countryMatch && countryMatch[1] ? countryMatch[1] : (origen || 'Global');
+
         canales.push({
           name: name,
           url: stream,
           logo: logoMatch ? logoMatch[1] : '',
-          lang: langDefault,
-          country: paisDefault || (groupMatch ? groupMatch[1] : 'Internacional'),
-          cat: catDefault
+          lang: 'Global',
+          country: pais,
+          cat: categoria
         });
       }
     }
-  } catch (e) { console.warn("Error cargando:", ruta); }
+  } catch (e) { console.warn("Error cargando lista mundial:", urlLista); }
 }
-
-function play(i) {
-  if (!filtrados[i]) return;
-  idxActual = i;
-  const c = filtrados[i];
-  const vid = $('hls-player');
-  const tube = $('custom-tube');
-
-  if (hls) { hls.destroy(); hls = null; }
-
-  if (c.tube || c.url === 'pulsartube') {
-    // Modo Pulsar Tube (Canal #1 del propietario)
-    vid.pause();
-    vid.style.display = 'none';
-    tube.style.display = 'grid';
-  } else {
-    // Modo Señal Libre IPTV (.m3u8)
-    tube.style.display = 'none';
-    vid.style.display = 'block';
-    if (window.Hls && Hls.isSupported()) {
-      hls = new Hls();
-      hls.loadSource(c.url);
-      hls.attachMedia(vid);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => vid.play().catch(()=>{}));
-    } else if (vid.canPlayType('application/vnd.apple.mpegurl')) {
-      vid.src = c.url;
-      vid.play().catch(()=>{});
-    }
-  }
-
-  $('now').innerHTML = `${c.name} <small>${c.cat} • ${c.country}</small>`;
-  renderLista();
-}
-
-function renderFiltros() {
-  const cats = ["Todas", ...new Set(canales.map(c => c.cat))];
-  $('chips').innerHTML = cats.map(cat => 
-    `<button aria-pressed="${cat === catActiva}" onclick="setCat('${cat}')">${cat}</button>`
-  ).join('');
-
-  const langs = ["Todos los idiomas", ...new Set(canales.map(c => c.lang))];
-  $('lang').innerHTML = langs.map(l => `<option value="${l}">${l}</option>`).join('');
-
-  const countries = ["Todos los países", ...new Set(canales.map(c => c.country))];
-  $('country').innerHTML = countries.map(p => `<option value="${p}">${p}</option>`).join('');
-}
-
-window.setCat = (cat) => {
-  catActiva = cat;
-  renderFiltros();
-  aplicarFiltros();
-};
-
-function aplicarFiltros() {
-  const q = $('q').value.toLowerCase();
-  const l = $('lang').value;
-  const p = $('country').value;
-
-  filtrados = canales.filter(c => {
-    const matchCat = catActiva === "Todas" || c.cat === catActiva;
-    const matchLang = l === "Todos los idiomas" || c.lang === l;
-    const matchCountry = p === "Todos los países" || c.country === p;
-    const matchQ = c.name.toLowerCase().includes(q);
-    return matchCat && matchLang && matchCountry && matchQ;
-  });
-
-  renderLista();
-}
-
-function renderLista() {
-  $('list').innerHTML = filtrados.map((c, i) => `
-    <li>
-      <button aria-current="${i === idxActual}" onclick="play(${i})">
-        <span class="num">${i + 1}</span>
-        <div class="logo">${c.logo ? `<img src="${c.logo}" loading="lazy" onerror="this.style.display='none'">` : (c.tube ? 'PTV' : c.name.slice(0,3).toUpperCase())}</div>
-        <div class="info">
-          <b>${c.name}</b>
-          <small>${c.cat} • ${c.country}</small>
-        </div>
-        <span class="live">● VIVO</span>
-      </button>
-    </li>
-  `).join('');
-}
-
-$('prev').onclick = () => play((idxActual - 1 + filtrados.length) % filtrados.length);
-$('next').onclick = () => play((idxActual + 1) % filtrados.length);
-$('q').oninput = aplicarFiltros;
-$('lang').onchange = aplicarFiltros;
-$('country').onchange = aplicarFiltros;
 
 (async () => {
   renderFiltros();
   aplicarFiltros();
-  play(0); // Arranca en Pulsar Tube (#1)
+  play(0); // Arranca siempre en Pulsar Tube (#1)
 
+  // Carga automática de todo el mundo (Free-TV estable + IPTV-org Global por categorías)
   await Promise.all([
-    cargarM3U('countries/cl.m3u', 'Chile', 'Chile', 'Español'),
-    cargarM3U('categories/news.m3u', 'Noticias', '', 'Varios'),
-    cargarM3U('categories/movies.m3u', 'Cine', '', 'Varios'),
-    cargarM3U('categories/sports.m3u', 'Deportes', '', 'Varios'),
-    cargarM3U('categories/music.m3u', 'Música', '', 'Varios'),
-    cargarM3U('categories/kids.m3u', 'Infantil', '', 'Varios')
+    cargarMundo(FREETV, 'Destacados HD'),
+    cargarMundo(IPTV + 'index.category.m3u')
   ]);
+
   renderFiltros();
   aplicarFiltros();
 })();
-</script>
-</body>
-</html>
