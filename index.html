@@ -63,7 +63,6 @@ small{color:#8a90a6;font-size:13px}
 <script>
 const $ = id => document.getElementById(id);
 
-// Canales base oficiales
 const canales = [
   {name: "24 Horas (TVN)", url: "https://youtube.com", lang: "Español", country: "Chile", cat: "Noticias"},
   {name: "CHV Noticias", url: "https://youtube.com", lang: "Español", country: "Chile", cat: "Noticias"},
@@ -79,7 +78,6 @@ let idxActual = 0;
 let catActiva = "Todas";
 let hls = null;
 
-// Descarga y convierte listas M3U automáticamente
 async function cargarM3U(url, catDefault, paisDefault, langDefault) {
   try {
     const res = await fetch(url);
@@ -89,7 +87,7 @@ async function cargarM3U(url, catDefault, paisDefault, langDefault) {
       if (lines[i].startsWith('#EXTINF:')) {
         const info = lines[i];
         const stream = (lines[i + 1] || '').trim();
-        if (!stream.startsWith('http') || stream.includes('youtube.com') || stream.includes('twitch.tv')) continue;
+        if (!stream.startsWith('https://') || stream.includes('youtube.com') || stream.includes('twitch.tv')) continue;
         
         const name = info.split(',').pop().trim().replace(/[ⓈⓉⓎⒼ]/g, '').trim();
         const logoMatch = info.match(/tvg-logo="([^"]+)"/);
@@ -105,7 +103,7 @@ async function cargarM3U(url, catDefault, paisDefault, langDefault) {
         });
       }
     }
-  } catch (e) { console.warn("No se pudo cargar:", url); }
+  } catch (e) { console.warn("Error cargando:", url); }
 }
 
 function play(i) {
@@ -125,8 +123,10 @@ function play(i) {
       hls = new Hls();
       hls.loadSource(c.url);
       hls.attachMedia(vid);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => vid.play().catch(()=>{}));
     } else if (vid.canPlayType('application/vnd.apple.mpegurl')) {
       vid.src = c.url;
+      vid.play().catch(()=>{});
     }
   } else {
     vid.pause();
@@ -196,8 +196,11 @@ $('q').oninput = aplicarFiltros;
 $('lang').onchange = aplicarFiltros;
 $('country').onchange = aplicarFiltros;
 
-// Inicio automático
 (async () => {
+  renderFiltros();
+  aplicarFiltros();
+  play(0);
+
   await Promise.all([
     cargarM3U('https://github.io', 'Chile', 'Chile', 'Español'),
     cargarM3U('https://github.io', 'Cine', '', 'Varios'),
@@ -207,7 +210,6 @@ $('country').onchange = aplicarFiltros;
   ]);
   renderFiltros();
   aplicarFiltros();
-  play(0);
 })();
 </script>
 </body>
